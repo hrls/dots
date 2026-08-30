@@ -1,14 +1,5 @@
 set -gx src $HOME/src
 
-# NB: not `path` — that shadows the fish builtin of the same name, which
-# fzf's key-bindings script relies on (path normalize / is / dirname)
-function add_path -a dir
-    set -gx PATH $PATH $dir
-end
-# heal live sessions that still carry the old `path` helper: it shadowed the
-# builtin, broke fzf's dir parsing and appended junk to $PATH on every C-t
-functions -q path; and functions -e path
-
 # Terminal tab/window title.
 # Usage:
 #   title my project   set the title to "my project"
@@ -61,11 +52,13 @@ function r --description 'repeat the last command'
     return 1
 end
 
-add_path /opt/homebrew/bin
-add_path $HOME/.cargo/bin
-add_path $HOME/.local/bin
+# NB(fish-shell 4.8.1): a `path` helper shadowed the fish builtin (broke man/help and fzf's C-t),
+# plain `set -gx` on purpose - `fish_add_path` is ~20x slower per shell start for dedupe we don't need
+set -gx PATH $PATH /opt/homebrew/bin
+set -gx PATH $PATH $HOME/.cargo/bin
+set -gx PATH $PATH $HOME/.local/bin
 
-add_path $HOME/.local/share/solana/install/active_release/bin
+set -gx PATH $PATH $HOME/.local/share/solana/install/active_release/bin
 
 set -gx EDITOR nvim
 set -gx LSCOLORS Exfxcxdxbxegedabagacad
