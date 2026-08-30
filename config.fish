@@ -1,8 +1,13 @@
 set -gx src $HOME/src
 
-function path -a dir
+# NB: not `path` — that shadows the fish builtin of the same name, which
+# fzf's key-bindings script relies on (path normalize / is / dirname)
+function add_path -a dir
     set -gx PATH $PATH $dir
 end
+# heal live sessions that still carry the old `path` helper: it shadowed the
+# builtin, broke fzf's dir parsing and appended junk to $PATH on every C-t
+functions -q path; and functions -e path
 
 # Terminal tab/window title.
 # Usage:
@@ -56,14 +61,92 @@ function r --description 'repeat the last command'
     return 1
 end
 
-path /opt/homebrew/bin
-path $HOME/.cargo/bin
-path $HOME/.local/bin
+add_path /opt/homebrew/bin
+add_path $HOME/.cargo/bin
+add_path $HOME/.local/bin
 
-path $HOME/.local/share/solana/install/active_release/bin
+add_path $HOME/.local/share/solana/install/active_release/bin
 
 set -gx EDITOR nvim
 set -gx LSCOLORS Exfxcxdxbxegedabagacad
+
+# C-t file picker aware of the path prefix under cursor.
+# `cat ~/src/do` + C-t: fd walks ~/src with fzf query `do`; the pick is
+# inserted with the prefix kept as typed — `~` and `$vars` stay unexpanded
+# (`cat $src/nv` -> `cat $src/nvim/init.vim`). A dead prefix (`~/src/nvi/x`)
+# reports an error instead of silently searching elsewhere.
+# C-r inside the picker toggles to the git root of the searched dir and
+# back: the list then covers the whole project, each entry expressed
+# relative to the searched dir (`../…` via git rev-parse --show-cdup used
+# as the fd search path), so inserts keep the typed prefix untouched and
+# climb up through `..` parent links.
+# Builds on helpers defined by `fzf --fish | source`:
+#   __fzf_parse_commandline  expands the token (fish >= 4: `~` and `$vars`),
+#     walks up to the longest existing dir and splits off a leading `-opt=`
+#     prefix (so `--file=~/src/` works too);
+#   __fzf_defaults           honors $FZF_CTRL_T_OPTS, $FZF_TMUX_HEIGHT etc.
+# TODO: fzf-tmux support (run via __fzfcmd, which honors $FZF_TMUX*)
+function fzf-file-widget-relative -d 'C-t honoring the path prefix under cursor'
+    set -l parsed (__fzf_parse_commandline)
+    set -l dir (string unescape -- $parsed[1])
+    set -l fzf_query ''
+    set -l opt_prefix ''
+    set -q parsed[2]; and set fzf_query (string unescape -- $parsed[2])
+    set -q parsed[3]; and set opt_prefix (string unescape -- $parsed[3])
+
+    # the token as typed, minus the -opt= prefix: it is reinserted verbatim
+    set -l token (commandline -t)
+    set -l typed (string sub -s (math (string length -- "$opt_prefix") + 1) -- "$token")
+
+    # typo in the dir part: the walk-up left a `/` in the query (mid-path
+    # component) or a non-empty query behind a trailing slash (last one)
+    if string match -q -- '*/*' "$fzf_query"
+        or begin; test -n "$fzf_query"; and string match -q -- '*/' "$typed"; end
+        echo
+        echo "C-t: no such directory: "(string replace -r -- '[^/]*$' '' "$typed") >&2
+        commandline -f repaint
+        return 1
+    end
+
+    set -l typed_dir (string replace -r -- '[^/]*$' '' "$typed")
+    if test -z "$fzf_query"; and test "$dir" != '.'; and not string match -q -- '*/' "$typed"
+        set typed_dir "$typed"/ # the whole token is a dir typed without the slash
+    end
+
+    # both list sources are fixed sh command lines; the varying values
+    # travel as exported vars, so no shell-quoting of paths is needed
+    set -lx _fzf_ctrt_dir $dir
+    set -l fd_cmd 'fd --type file --type directory --hidden --follow --print0'
+    set -lx FZF_DEFAULT_COMMAND "$fd_cmd --strip-cwd-prefix --base-directory \"\$_fzf_ctrt_dir\""
+
+    # C-r toggle, all fzf-native: $FZF_PROMPT carries the current context,
+    # transform flips prompt + list source (see fzf ADVANCED.md, "Toggling
+    # between data sources").
+    # TODO: on accept the whole token is replaced (commandline -rt), so the
+    # `..` climb could instead be collapsed into the typed prefix
+    # (`$src/dots/nvim/../config.fish` -> `$src/dots/config.fish`, cf.
+    # `path normalize`) — textually safe only while the `..`s do not cross
+    # into the unexpanded `~`/`$var` part of the prefix.
+    set -l binds
+    set -lx _fzf_ctrt_cdup (git -C $dir rev-parse --show-cdup 2>/dev/null | string trim -r -c /)
+    set -lx _fzf_ctrt_root_cmd "$fd_cmd --base-directory \"\$_fzf_ctrt_dir\" . \"\$_fzf_ctrt_cdup\""
+    if test -n "$_fzf_ctrt_cdup" # inside a repo and not at its root already
+        # hotkey hint in the haunt style; it flips along with the context
+        set binds --header '[C-r]oot' --bind 'ctrl-r:transform:[ "$FZF_PROMPT" = "git> " ] && echo \'change-prompt(> )+change-header([C-r]oot)+reload(eval "$FZF_DEFAULT_COMMAND")\' || echo \'change-prompt(git> )+change-header([C-r]eturn)+reload(eval "$_fzf_ctrt_root_cmd")\''
+    end
+
+    set -lx FZF_DEFAULT_OPTS (__fzf_defaults \
+        "--reverse --scheme=path" \
+        "--multi $FZF_CTRL_T_OPTS --read0 --print0")
+    set -lx FZF_DEFAULT_OPTS_FILE
+
+    set -l result (fzf --query=$fzf_query --prompt '> ' --with-shell 'sh -c' $binds | string split0)
+
+    if test -n "$result"
+        commandline -rt -- (string join -- ' ' "$opt_prefix$typed_dir"(string escape -n -- $result))' '
+    end
+    commandline -f repaint
+end
 
 if status is-interactive
     alias a 'ls -oAhFG'
@@ -80,9 +163,8 @@ if status is-interactive
 
     # https://github.com/junegunn/fzf
     fzf --fish | source
-    set -gx FZF_DEFAULT_OPTS '--no-separator --tabstop=4' 
-    set -gx FZF_CTRL_T_COMMAND 'fd --type file --type directory --hidden --follow'
-    # TODO: C-t must respect path like `cat ~/src/` then C-t shows relative to 
+    set -gx FZF_DEFAULT_OPTS '--no-separator --tabstop=4'
+    bind ctrl-t fzf-file-widget-relative
     # bind ctrl-j fzf-cd-widget # TODO: fix gnvi false-fire when Sublime Merge open it
 end
 
