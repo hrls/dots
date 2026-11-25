@@ -7,7 +7,7 @@ source $VIMRUNTIME/colors/vim.lua
 let g:colors_name = 'alh'
 
 hi Normal ctermbg=231 ctermfg=232 cterm=NONE
-hi Cursor ctermbg=232 ctermfg=231 guibg=#080808 guifg=#ffffff
+hi Cursor ctermbg=246 ctermfg=231 guibg=#959595 guifg=#ffffff
 hi Type  ctermfg=33 cterm=bold
 hi Identifier ctermfg=232 " cterm=bold
 hi Statement ctermfg=105 " for if

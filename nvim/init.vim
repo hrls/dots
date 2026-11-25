@@ -67,6 +67,8 @@ endif
 
 set guicursor=i-r-c-ci-cr:hor25
 autocmd VimLeave,VimSuspend * set guicursor=a:hor25-blinkon1 " restore system cursor
+autocmd VimEnter,VimResume,ColorScheme * call nvim_ui_send("\e]12;" . synIDattr(hlID('Cursor'), 'bg#', 'gui') . "\x07")
+autocmd VimLeave,VimSuspend * call nvim_ui_send("\e]112\x07")
 
 set title
 auto BufEnter * let &titlestring = expand("%:.") " TODO: use project root
