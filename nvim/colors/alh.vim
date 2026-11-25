@@ -2,11 +2,12 @@
 " [ ] - red/blue looks weird, try purple for keywords, bold dim for literals
 " runtime colors/peachpuff.vim
 
-source $VIMRUNTIME/colors/vim.lua
 set background=light
+source $VIMRUNTIME/colors/vim.lua
 let g:colors_name = 'alh'
 
 hi Normal ctermbg=231 ctermfg=232 cterm=NONE
+hi Cursor ctermbg=232 ctermfg=231 guibg=#080808 guifg=#ffffff
 hi Type  ctermfg=33 cterm=bold
 hi Identifier ctermfg=232 " cterm=bold
 hi Statement ctermfg=105 " for if
@@ -14,8 +15,8 @@ hi Constant ctermfg=196 cterm=italic " literals
 
 hi clear CursorLine
 
-hi Quest ctermfg=1
-hi link MoreMsg Quest
+hi Question ctermfg=130 cterm=bold
+hi! link MoreMsg Question
 
 hi Special ctermfg=242
 hi Comment ctermfg=242
