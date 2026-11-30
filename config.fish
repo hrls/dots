@@ -54,7 +54,13 @@ end
 
 # NB(fish-shell 4.8.1): a `path` helper shadowed the fish builtin (broke man/help and fzf's C-t),
 # plain `set -gx` on purpose - `fish_add_path` is ~20x slower per shell start for dedupe we don't need
-set -gx PATH $PATH /opt/homebrew/bin
+# NB: prepended, not appended - /etc/paths puts /usr/bin ahead of us and macOS
+# ships its own ruby (2.6.10, EOL), python3, jq and openssl there; brew's must win
+set -gx PATH /opt/homebrew/bin $PATH
+# gem executables are not linked into /opt/homebrew/bin, so the gemdir needs its
+# own entry. It is ruby's ABI version (major.minor.0), not the patch version -
+# bump on a ruby minor upgrade; `gem environment gemdir` prints the live value
+set -gx PATH /opt/homebrew/lib/ruby/gems/4.0.0/bin $PATH
 set -gx PATH $PATH $HOME/.cargo/bin
 set -gx PATH $PATH $HOME/.local/bin
 
