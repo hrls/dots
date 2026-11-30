@@ -76,7 +76,7 @@ if status is-interactive
 
     alias cdr 'cd (git rev-parse --show-toplevel)'
 
-    [ -f /opt/homebrew/share/autojump/autojump.fish ]; and source /opt/homebrew/share/autojump/autojump.fish
+    zoxide init fish --cmd j | source
 
     # https://github.com/junegunn/fzf
     fzf --fish | source
