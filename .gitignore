@@ -62,7 +62,10 @@ Thumbs.db
 
 # Rust
 Cargo.lock
+rust-analyzer.toml
 
 # Node
 node_modules/
 package-lock.json
+
+**/.claude/settings.local.json
