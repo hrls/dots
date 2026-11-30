@@ -1,0 +1,4 @@
+preflight.env
+secrets.env
+bootstrap.log
+logs/
